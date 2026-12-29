@@ -48,6 +48,8 @@ button:disabled{opacity:.45;cursor:default}
 #msg{margin:14px 0 0;color:var(--err)}
 @media(max-width:620px){#add{grid-template-columns:minmax(0,1fr) 84px}#add .n{grid-column:1/-1}#add .g{grid-column:1;grid-row:2}#add .m{grid-column:1/-1}#add .c{grid-column:2;grid-row:2}#add button{grid-column:1/-1}#q{flex:1 1 100%}}
 </style>
+<section id="gate" class="in" hidden><h2>받은 링크로 들어와 주세요</h2><p id="gt">이 목록은 공유받은 전체 링크가 있어야 볼 수 있습니다. 링크가 있으면 아래에 붙여넣어 주세요.</p>
+<form id="gf" autocomplete="off"><input id="gl" placeholder="공유받은 링크 붙여넣기" aria-label="공유받은 링크"><button>열기</button></form><p id="gm" role="status"></p></section>
 <main class="in">
 <form id="add" autocomplete="off">
 <label class="n"><span id="nl">오브젝트 이름</span><input id="name" maxlength="200" placeholder="예: 케이블 클립 (여러 줄 붙여넣기 가능)"></label>
@@ -191,6 +193,8 @@ option{background:var(--bg);color:var(--ink);font-weight:400}option[data-c]{back
 #byl{display:flex;align-items:center;gap:6px;font-size:14px;color:var(--sub);white-space:nowrap}#by{height:44px;border:1px solid var(--line);background:var(--field);color:var(--ink);border-radius:6px;padding:0 6px;font-size:15px}
 .find{flex:0 1 560px!important}#opts li{flex-wrap:wrap}#opts li input{flex:1 1 0}.sw{background:var(--cb,var(--field))!important;border:1px solid color-mix(in srgb,var(--sub) 45%,transparent)!important;width:44px;padding:0!important;flex:none}.pal{flex:1 0 100%;display:flex;flex-wrap:wrap;gap:6px;margin:0 0 6px!important}.pal .sw{width:36px;min-height:36px}.pal .sw[aria-pressed=true]{outline:3px solid var(--ink);outline-offset:1px}
 @media(max-width:940px){.find{flex:1 1 100%!important}}@media(max-width:480px){.find{flex-wrap:wrap}#byl{flex:1 1 100%}#by{flex:1}}
+.shutout main,.shutout .prog{display:none}#gate{padding-block:clamp(40px,10vh,110px);max-width:640px}#gate h2{margin:0 0 8px;font-size:26px;line-height:1.25}#gate p{margin:0 0 16px;color:var(--sub)}
+#gf{display:flex;gap:8px}#gf input{flex:1;height:46px;border:1px solid var(--line);background:var(--field);color:var(--ink);padding:0 12px;border-radius:6px}#gf button{height:46px;border:0;border-radius:6px;background:var(--ink);color:var(--bg);font-weight:600;padding:0 22px}#gate #gm{margin-top:12px;color:var(--err)}
 #none{text-align:center;padding:40px 0 90px}#none .cube{width:120px;height:130px;margin:0 auto 14px}#none b{font-size:20px;display:block}#none span{color:var(--sub)}
 #toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);width:max-content;max-width:calc(100% - 32px);background:var(--ink);color:var(--bg);border-radius:8px;padding:6px 8px 6px 16px;display:flex;align-items:center;gap:12px;min-height:52px}
 #toast button{min-height:40px;border:0;background:var(--pla);color:#1c1917;font-weight:600;border-radius:5px;padding:0 14px;flex:none}
@@ -202,7 +206,6 @@ option{background:var(--bg);color:var(--ink);font-weight:400}option[data-c]{back
 <div id="none"><b id="nt">불러오는 중</b><span id="ns"></span></div>
 </main>
 <input id="file" type="file" multiple hidden>
-<dialog id="lock" aria-label="비밀번호"><form id="lockf"><label>수정 비밀번호<input id="pass" type="password" autocomplete="current-password" style="display:block;height:46px;margin-top:6px;border:1px solid var(--line);background:var(--field);border-radius:6px;padding:0 12px"></label><div><span id="lockm" role="status"></span><button type="button" id="lockx">취소</button><button>확인</button></div></form></dialog>
 <dialog id="sh" aria-labelledby="sht"><h2 id="sht">시트 가져오기</h2>
 <section id="s1"><p>엑셀(.xlsx)이나 CSV 파일을 고르세요. 구글 시트는 표를 복사해서 아래 칸에 붙여넣어도 됩니다.</p>
 <button type="button" id="spick">파일 고르기</button><input id="sfile" type="file" accept=".xlsx,.xlsm,.csv,.tsv,.txt" hidden>
@@ -233,20 +236,24 @@ $('by').onchange=e=>{bys[filter==='cand'?'cand':'rest']=e.target.value;try{local
 const fold=(g,on)=>{on?shut.add(g):shut.delete(g);try{localStorage.setItem('shut',JSON.stringify([...shut]))}catch{}};
 let assets=null;
 let ro=true;
-const setMode=a=>{ro=!a.edit;document.body.classList.toggle('ro',ro);$('edit').hidden=!a.locked;$('edit').textContent=ro?'수정하기':'수정 잠그기';if(ro&&$('opts').open)$('opts').close();draw()};
-$('edit').onclick=()=>{if(!ro){store.lock();return}store.unlock().catch(e=>{if(!/PASSCODE/.test(e?.message))toast('연결하지 못했습니다. 잠시 후 다시 해 주세요.')})};
+const setMode=a=>{ro=!a.edit;document.body.classList.toggle('ro',ro);const shut=ro&&a.locked;document.body.classList.toggle('shutout',shut);$('gate').hidden=!shut;$('edit').hidden=ro||!a.locked;$('edit').textContent='링크 복사';
+  if(shut){items=new Map();opts=new Map();document.querySelectorAll('dialog[open]').forEach(d=>d.close())}draw()};
+$('edit').onclick=async()=>{const u=store.link();try{await navigator.clipboard.writeText(u);toast('공유할 링크를 복사했습니다. 이 링크를 받은 사람은 목록을 보고 고칠 수 있습니다.')}catch{history.replaceState(null,'',u);toast('주소창의 주소를 끝까지 복사해서 보내 주세요.')}};
+$('gf').onsubmit=async e=>{e.preventDefault();$('gm').textContent='확인하는 중…';let m='';try{m=await store.open($('gl').value)?'':'맞지 않는 링크입니다. 끝까지 복사했는지, 새 링크를 받지 않았는지 확인해 주세요.'}catch{m='연결하지 못했습니다. 잠시 후 다시 해 주세요.'}$('gm').textContent=m;if(!m)$('gl').value=''};
 const freeze=el=>{if(el.ro===ro)return;el.ro=ro;el.querySelectorAll('input,select').forEach(x=>{if(x.matches('select,[type=checkbox],[type=date]'))x.disabled=ro;else x.readOnly=ro})};
 const store=(()=>{
   const url=String(window.DB_URL||'').trim().replace(/\/+$/,'').replace(/\/rest\/v1$/,''),key=String(window.DB_KEY||'').trim();if(!url||!key)return{use:async()=>null};
   const head={apikey:key,...(key.startsWith('eyJ')?{Authorization:'Bearer '+key}:{})};
   let pass='',cb=null,data=new Map(),epoch=0,busy=0,asking=null,known=false;
-  try{pass=localStorage.getItem('pass')||''}catch{}
+  const keyOf=v=>{v=String(v||'').trim();v=v.includes('#')?v.slice(v.indexOf('#')+1):v;return/^[\w-]{8,80}$/.test(v)?v:''};
+  let saved='';try{saved=localStorage.getItem('pass')||''}catch{}
   const read=async x=>{const j=await x.json().catch(()=>null);if(!x.ok)throw new Error(j?.message||j?.error||'HTTP '+x.status);return j};
   const raw=(fn,a)=>fetch(url+'/rest/v1/rpc/'+fn,{method:'POST',headers:{...head,'Content-Type':'application/json'},body:JSON.stringify({p_pass:pass,...a})}).then(read);
   const access=async()=>{try{return await raw('api_access',{})}catch(e){if(/api_access/.test(e?.message))return{edit:true,locked:false};throw e}};
-  const ask=()=>asking||(asking=new Promise((done,no)=>{const quit=e=>{e?.preventDefault();$('pass').value='';pass='';$('lock').close();asking=null;no(new Error('PASSCODE'))};$('lockx').onclick=quit;$('lockm').textContent=pass?'비밀번호가 맞지 않습니다.':'';$('lock').oncancel=quit;$('lock').showModal();
-    $('lockf').onsubmit=e=>{e.preventDefault();pass=$('pass').value;$('pass').value='';try{localStorage.setItem('pass',pass)}catch{}$('lock').close();asking=null;done()}}));
-  const call=async(fn,a={})=>{for(;;){try{return await raw(fn,a)}catch(e){if(!/PASSCODE/.test(e?.message))throw e;await ask()}}};
+  const enter=async()=>{let a=null;for(const k of new Set([keyOf(location.hash),saved,''])){pass=k;a=await access();if(a.edit)break}
+    if(a.edit){if(a.locked){saved=pass;try{localStorage.setItem('pass',pass)}catch{}}}else pass='';setMode(a);known=a.edit;return a};
+  const out=()=>{known=false;pass='';data=new Map();setMode({edit:false,locked:true})};
+  const call=async(fn,a={})=>{try{return await raw(fn,a)}catch(e){if(/PASSCODE/.test(e?.message))out();throw e}};
   const fire=sure=>cb?.({docs:[...data].map(([id,d])=>({id,data:()=>d})),metadata:{fromCache:!sure}});
   const take=list=>{data=new Map(list);fire(true)};
   const poll=async()=>{const n=epoch;try{const j=await call('api_list');if(n===epoch&&!busy)take(j)}catch(e){console.warn(e)}};
@@ -263,14 +270,16 @@ const store=(()=>{
     update:d=>write('api_update',id,()=>{const o=data.get(id);if(o)data.set(id,{...o,...d,att:{...o.att,...d.att}})},d),
     delete:()=>write('api_delete',id,()=>data.delete(id))});
   const db={doc:p=>doc(p.split('/')[1]),collection:()=>({doc:()=>doc('i'+Date.now().toString(36)+Math.random().toString(36).slice(2,8)),
-    onSnapshot:f=>{cb=f;const loop=async()=>{if(!known)try{const a=await access();if(!a.edit)pass='';setMode(a);known=true}catch(e){console.warn(e)}if(known&&(!document.hidden||!loaded))await poll();setTimeout(loop,loaded?5000:3000)};loop();
+    onSnapshot:f=>{cb=f;const loop=async()=>{if(!known&&ro&&!document.body.classList.contains('shutout'))try{await enter()}catch(e){console.warn(e)}if(known&&(!document.hidden||!loaded))await poll();setTimeout(loop,loaded?5000:3000)};loop();
       document.addEventListener('visibilitychange',()=>{if(!document.hidden&&known)poll()})}})};
   const files={upload:async f=>{const id=await call('api_ticket'),type=f.type||'application/octet-stream';
       await fetch(url+'/storage/v1/object/files/'+id,{method:'POST',headers:{...head,'Content-Type':type,'Cache-Control':'max-age=3600'},body:f}).then(read);return{id,contentType:type}},
     delete:async id=>{if(await call('api_trash',{p_name:id}))await fetch(url+'/storage/v1/object/files/'+id,{method:'DELETE',headers:head})}};
-  const unlock=async()=>{for(;;){await ask();const a=await access();if(a.edit){setMode(a);return}}};
-  const lock=()=>{pass='';try{localStorage.removeItem('pass')}catch{}setMode({edit:false,locked:true})};
-  return{use:async n=>n==='db'?db:files,unlock,lock,bulk}})();
+  const link=()=>location.origin+location.pathname+(pass?'#'+pass:'');
+  const open=async v=>{const k=keyOf(v);if(!k)return false;const was=pass;pass=k;let a;try{a=await access()}catch(e){pass=was;throw e}if(!a.edit){pass=was;return false}
+    saved=k;try{localStorage.setItem('pass',k)}catch{}history.replaceState(null,'','#'+k);setMode(a);known=true;await poll();return true};
+  addEventListener('hashchange',()=>{if(keyOf(location.hash)&&keyOf(location.hash)!==pass)location.reload()});
+  return{use:async n=>n==='db'?db:files,link,open,bulk}})();
 $('none').insertAdjacentHTML('afterbegin',CUBE);
 $('tabs').innerHTML=Object.keys(F).map(k=>`<button type="button" id="f-${k}"></button>`).join('');
 
@@ -280,7 +289,7 @@ const toast=(t,fn,ms=7000)=>{clearTimeout(tid);undo=fn;$('tt').textContent=t;$('
 $('undo').onclick=()=>{$('toast').hidden=true;undo?.()};
 
 const run=(id,job)=>{
-  const p=Promise.resolve(job()).catch(e=>{if(/PASSCODE/.test(e?.message)){setMode({edit:false,locked:true});toast('비밀번호를 넣어야 수정할 수 있습니다.');return false}
+  const p=Promise.resolve(job()).catch(e=>{if(/PASSCODE/.test(e?.message)){toast('링크가 바뀌어 저장하지 못했습니다. 새 링크로 들어와 주세요.');return false}
     toast(/GONE/.test(e?.message)?'다른 사람이 이미 지운 항목입니다.':/FULL/.test(e?.message)?'더 저장할 수 없습니다. 필요 없는 항목을 지워 주세요.':'저장하지 못했습니다. 잠시 후 다시 해 주세요.');
     draw();return false});
   return p};
